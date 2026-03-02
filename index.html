@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aria — Personal Assistant</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f14;
+    --surface: #13151c;
+    --surface2: #1a1d28;
+    --border: rgba(255,255,255,0.07);
+    --accent: #c8a96e;
+    --accent2: #7eb8b0;
+    --text: #e8e4dc;
+    --muted: #6b6e7a;
+    --danger: #e07b6a;
+    --success: #7eb88a;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 300;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Ambient background */
+  body::before {
+    content: '';
+    position: fixed;
+    top: -20%;
+    right: -10%;
+    width: 60vw;
+    height: 60vw;
+    background: radial-gradient(circle, rgba(200,169,110,0.04) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+  body::after {
+    content: '';
+    position: fixed;
+    bottom: -20%;
+    left: -10%;
+    width: 50vw;
+    height: 50vw;
+    background: radial-gradient(circle, rgba(126,184,176,0.04) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .app {
+    position: relative;
+    z-index: 1;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem 4rem;
+  }
+
+  /* Header */
+  header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    margin-bottom: 2.5rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .brand h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 2rem;
+    font-weight: 400;
+    letter-spacing: 0.02em;
+    color: var(--text);
+  }
+
+  .brand h1 span { color: var(--accent); font-style: italic; }
+
+  .brand p {
+    font-size: 0.78rem;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-top: 0.25rem;
+  }
+
+  #live-date {
+    font-size: 0.85rem;
+    color: var(--muted);
+    text-align: right;
+    line-height: 1.6;
+  }
+
+  /* Nav tabs */
+  .tabs {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 2rem;
+  }
+
+  .tab-btn {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 0.55rem 1.2rem;
+    border-radius: 40px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.82rem;
+    font-weight: 400;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .tab-btn.active {
+    background: var(--accent);
+    color: var(--bg);
+    border-color: var(--accent);
+    font-weight: 500;
+  }
+
+  .tab-btn:hover:not(.active) {
+    border-color: rgba(255,255,255,0.2);
+    color: var(--text);
+  }
+
+  /* Panels */
+  .panel { display: none; }
+  .panel.active { display: block; animation: fadeUp 0.3s ease; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Cards */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin-bottom: 1rem;
+  }
+
+  .card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.25rem;
+  }
+
+  .card-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.05rem;
+    font-weight: 400;
+    color: var(--text);
+  }
+
+  .card-title .icon {
+    font-size: 1rem;
+    margin-right: 0.5rem;
+  }
+
+  /* Grid */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+  }
+
+  @media (max-width: 640px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  /* Task items */
+  .task-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--border);
+    transition: opacity 0.2s;
+  }
+
+  .task-item:last-child { border-bottom: none; padding-bottom: 0; }
+  .task-item.done { opacity: 0.4; }
+  .task-item.done .task-text { text-decoration: line-through; }
+
+  .task-checkbox {
+    width: 18px;
+    height: 18px;
+    border: 1.5px solid var(--muted);
+    border-radius: 4px;
+    cursor: pointer;
+    flex-shrink: 0;
+    margin-top: 1px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+  }
+
+  .task-checkbox.checked {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--bg);
+    font-size: 11px;
+  }
+
+  .task-info { flex: 1; }
+  .task-text { font-size: 0.9rem; line-height: 1.4; }
+  .task-meta { font-size: 0.75rem; color: var(--muted); margin-top: 0.2rem; }
+
+  .task-priority {
+    font-size: 0.65rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    padding: 0.2rem 0.5rem;
+    border-radius: 20px;
+    text-transform: uppercase;
+    flex-shrink: 0;
+  }
+
+  .priority-high { background: rgba(224,123,106,0.15); color: var(--danger); }
+  .priority-med { background: rgba(200,169,110,0.15); color: var(--accent); }
+  .priority-low { background: rgba(126,184,138,0.15); color: var(--success); }
+
+  /* Add task form */
+  .add-form {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 1rem;
+    flex-wrap: wrap;
+  }
+
+  input, select, textarea {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 0.55rem 0.85rem;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.85rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  input:focus, select:focus, textarea:focus {
+    border-color: rgba(200,169,110,0.4);
+  }
+
+  input::placeholder { color: var(--muted); }
+  select option { background: #1a1d28; }
+
+  .btn {
+    background: var(--accent);
+    color: var(--bg);
+    border: none;
+    border-radius: 8px;
+    padding: 0.55rem 1rem;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.82rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: opacity 0.2s;
+    white-space: nowrap;
+  }
+
+  .btn:hover { opacity: 0.85; }
+
+  .btn-ghost {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 8px;
+    padding: 0.45rem 0.75rem;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-ghost:hover { border-color: var(--danger); color: var(--danger); }
+
+  /* Progress bar */
+  .progress-bar {
+    background: var(--surface2);
+    border-radius: 4px;
+    height: 4px;
+    overflow: hidden;
+    margin-top: 0.75rem;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 4px;
+    transition: width 0.5s ease;
+  }
+
+  .progress-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-top: 0.4rem;
+  }
+
+  /* Recommendation box */
+  .rec-box {
+    background: linear-gradient(135deg, rgba(200,169,110,0.06), rgba(126,184,176,0.06));
+    border: 1px solid rgba(200,169,110,0.15);
+    border-radius: 10px;
+    padding: 1.25rem;
+  }
+
+  .rec-box p {
+    font-size: 0.9rem;
+    line-height: 1.7;
+    color: var(--text);
+  }
+
+  .rec-box .rec-label {
+    font-size: 0.68rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent);
+    font-weight: 500;
+    margin-bottom: 0.5rem;
+  }
+
+  /* Walk suggestion */
+  .walk-card {
+    background: linear-gradient(135deg, rgba(126,184,176,0.08), rgba(126,184,176,0.02));
+    border: 1px solid rgba(126,184,176,0.15);
+    border-radius: 10px;
+    padding: 1.25rem;
+  }
+
+  .walk-time {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.8rem;
+    color: var(--accent2);
+    margin: 0.5rem 0 0.25rem;
+  }
+
+  .walk-reason {
+    font-size: 0.82rem;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  /* Weather mini */
+  .weather-row {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-top: 0.75rem;
+  }
+
+  .weather-tag {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 0.3rem 0.7rem;
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+
+  /* Location input */
+  .location-row {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+    align-items: center;
+  }
+
+  .location-row input { flex: 1; }
+
+  /* Job tracker */
+  .job-item {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.9rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .job-item:last-child { border-bottom: none; padding-bottom: 0; }
+
+  .job-company { font-size: 0.9rem; font-weight: 500; }
+  .job-role { font-size: 0.78rem; color: var(--muted); margin-top: 0.15rem; }
+  .job-date { font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
+
+  .job-status {
+    font-size: 0.65rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 0.25rem 0.6rem;
+    border-radius: 20px;
+    white-space: nowrap;
+  }
+
+  .status-applied { background: rgba(126,184,176,0.12); color: var(--accent2); }
+  .status-interview { background: rgba(200,169,110,0.15); color: var(--accent); }
+  .status-offer { background: rgba(126,184,138,0.15); color: var(--success); }
+  .status-rejected { background: rgba(224,123,106,0.12); color: var(--danger); }
+  .status-ghosted { background: rgba(107,110,122,0.15); color: var(--muted); }
+
+  .job-actions { display: flex; gap: 0.4rem; }
+
+  /* Job form */
+  .job-form {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    margin-top: 1rem;
+  }
+
+  .job-form input, .job-form select { width: 100%; }
+  .job-form .full { grid-column: span 2; }
+
+  /* Stats */
+  .stat-row {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.25rem;
+  }
+
+  .stat {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    text-align: center;
+    flex: 1;
+    min-width: 80px;
+  }
+
+  .stat-num {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.5rem;
+    color: var(--accent);
+  }
+
+  .stat-label {
+    font-size: 0.68rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-top: 0.2rem;
+  }
+
+  /* Divider */
+  .divider {
+    height: 1px;
+    background: var(--border);
+    margin: 1.5rem 0;
+  }
+
+  /* Modal overlay for edit */
+  .notes-area { width: 100%; min-height: 60px; resize: vertical; margin-top: 0.5rem; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="brand">
+      <h1><span>Aria</span> — Personal Assistant</h1>
+      <p>Your daily companion</p>
+    </div>
+    <div id="live-date"></div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('dashboard')">Dashboard</button>
+    <button class="tab-btn" onclick="switchTab('tasks')">Tasks</button>
+    <button class="tab-btn" onclick="switchTab('jobs')">Job Applications</button>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="panel-dashboard" class="panel active">
+
+    <div class="grid-2">
+      <!-- Today's Progress -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title"><span class="icon">📋</span>Today's Progress</span>
+          <span id="dash-date" style="font-size:0.75rem;color:var(--muted)"></span>
+        </div>
+        <div id="dash-task-list"></div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="dash-progress" style="width:0%"></div>
+        </div>
+        <div class="progress-label">
+          <span id="dash-done-count">0 / 0 completed</span>
+          <span id="dash-pct">0%</span>
+        </div>
+      </div>
+
+      <!-- Walk Suggestion -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title"><span class="icon">🚶</span>Ideal Walk Time</span>
+        </div>
+        <div class="location-row">
+          <input type="text" id="city-input" placeholder="Enter your city…" />
+          <button class="btn" onclick="fetchWalk()">Check</button>
+        </div>
+        <div id="walk-result">
+          <div class="walk-card">
+            <div class="rec-label">Suggested Window</div>
+            <div class="walk-time">—</div>
+            <div class="walk-reason">Enter your city to get a walk recommendation based on today's schedule and weather.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI Recommendation -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title"><span class="icon">✦</span>Daily Recommendation</span>
+        <button class="btn" onclick="generateRec()">Refresh</button>
+      </div>
+      <div class="rec-box" id="rec-box">
+        <div class="rec-label">Today's Guidance</div>
+        <p id="rec-text">Click "Refresh" to get a personalized recommendation based on your tasks for today.</p>
+      </div>
+    </div>
+
+    <!-- Job Summary -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title"><span class="icon">💼</span>Application Overview</span>
+      </div>
+      <div class="stat-row" id="dash-job-stats"></div>
+    </div>
+
+  </div>
+
+  <!-- TASKS PANEL -->
+  <div id="panel-tasks" class="panel">
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title"><span class="icon">📋</span>Daily Tasks</span>
+        <div style="display:flex;gap:0.5rem;align-items:center">
+          <span id="tasks-progress-label" style="font-size:0.75rem;color:var(--muted)"></span>
+        </div>
+      </div>
+      <div class="progress-bar" style="margin-bottom:1.25rem">
+        <div class="progress-fill" id="tasks-progress-bar" style="width:0%"></div>
+      </div>
+      <div id="tasks-list"></div>
+
+      <div class="divider"></div>
+      <div style="font-size:0.8rem;color:var(--muted);margin-bottom:0.75rem;letter-spacing:0.05em;text-transform:uppercase;">Add New Task</div>
+      <div class="add-form">
+        <input type="text" id="new-task-text" placeholder="Task description…" style="flex:2;min-width:160px;" />
+        <input type="time" id="new-task-time" style="width:120px;" />
+        <select id="new-task-priority" style="width:110px;">
+          <option value="high">High</option>
+          <option value="med" selected>Medium</option>
+          <option value="low">Low</option>
+        </select>
+        <button class="btn" onclick="addTask()">Add</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- JOBS PANEL -->
+  <div id="panel-jobs" class="panel">
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title"><span class="icon">💼</span>Job Applications</span>
+      </div>
+
+      <div class="stat-row" id="job-stats-row"></div>
+
+      <div id="jobs-list"></div>
+
+      <div class="divider"></div>
+      <div style="font-size:0.8rem;color:var(--muted);margin-bottom:0.75rem;letter-spacing:0.05em;text-transform:uppercase;">Track New Application</div>
+      <div class="job-form">
+        <input type="text" id="new-job-company" placeholder="Company name" />
+        <input type="text" id="new-job-role" placeholder="Role / Position" />
+        <input type="date" id="new-job-date" class="full" />
+        <select id="new-job-status">
+          <option value="applied">Applied</option>
+          <option value="interview">Interview</option>
+          <option value="offer">Offer</option>
+          <option value="rejected">Rejected</option>
+          <option value="ghosted">Ghosted</option>
+        </select>
+        <input type="text" id="new-job-link" placeholder="Job URL (optional)" />
+        <textarea class="full notes-area" id="new-job-notes" placeholder="Notes…" rows="2"></textarea>
+        <button class="btn full" onclick="addJob()" style="margin-top:0.25rem;">Add Application</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ——— Data Store ———
+let tasks = JSON.parse(localStorage.getItem('aria_tasks') || '[]');
+let jobs = JSON.parse(localStorage.getItem('aria_jobs') || '[]');
+
+function saveTasks() { localStorage.setItem('aria_tasks', JSON.stringify(tasks)); }
+function saveJobs() { localStorage.setItem('aria_jobs', JSON.stringify(jobs)); }
+
+// ——— Init ———
+function init() {
+  updateDate();
+  renderAll();
+  setInterval(updateDate, 60000);
+  // Set default date for job form
+  document.getElementById('new-job-date').value = new Date().toISOString().slice(0,10);
+}
+
+function updateDate() {
+  const now = new Date();
+  const opts = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+  const timeOpts = { hour: '2-digit', minute: '2-digit' };
+  document.getElementById('live-date').innerHTML =
+    `${now.toLocaleDateString('en-US', opts)}<br><span style="color:var(--accent)">${now.toLocaleTimeString('en-US', timeOpts)}</span>`;
+  const dash = document.getElementById('dash-date');
+  if (dash) dash.textContent = now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
+// ——— Tab ———
+function switchTab(name) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  event.target.classList.add('active');
+  renderAll();
+}
+
+// ——— TASKS ———
+function addTask() {
+  const text = document.getElementById('new-task-text').value.trim();
+  if (!text) return;
+  tasks.push({
+    id: Date.now(),
+    text,
+    time: document.getElementById('new-task-time').value || '',
+    priority: document.getElementById('new-task-priority').value,
+    done: false
+  });
+  document.getElementById('new-task-text').value = '';
+  document.getElementById('new-task-time').value = '';
+  saveTasks();
+  renderAll();
+}
+
+function toggleTask(id) {
+  const t = tasks.find(t => t.id === id);
+  if (t) { t.done = !t.done; saveTasks(); renderAll(); }
+}
+
+function deleteTask(id) {
+  tasks = tasks.filter(t => t.id !== id);
+  saveTasks();
+  renderAll();
+}
+
+function renderTasks() {
+  const list = document.getElementById('tasks-list');
+  if (!list) return;
+  if (!tasks.length) {
+    list.innerHTML = '<div style="color:var(--muted);font-size:0.85rem;padding:1rem 0">No tasks yet. Add your first task below.</div>';
+  } else {
+    // Sort: undone high → undone med → undone low → done
+    const order = { high: 0, med: 1, low: 2 };
+    const sorted = [...tasks].sort((a, b) => {
+      if (a.done !== b.done) return a.done ? 1 : -1;
+      return order[a.priority] - order[b.priority];
+    });
+    list.innerHTML = sorted.map(t => `
+      <div class="task-item ${t.done ? 'done' : ''}">
+        <div class="task-checkbox ${t.done ? 'checked' : ''}" onclick="toggleTask(${t.id})">
+          ${t.done ? '✓' : ''}
+        </div>
+        <div class="task-info">
+          <div class="task-text">${escHtml(t.text)}</div>
+          ${t.time ? `<div class="task-meta">⏰ ${t.time}</div>` : ''}
+        </div>
+        <span class="task-priority priority-${t.priority}">${t.priority}</span>
+        <button class="btn-ghost" onclick="deleteTask(${t.id})">✕</button>
+      </div>
+    `).join('');
+  }
+  updateTaskProgress();
+}
+
+function updateTaskProgress() {
+  const total = tasks.length;
+  const done = tasks.filter(t => t.done).length;
+  const pct = total ? Math.round(done / total * 100) : 0;
+
+  const bar = document.getElementById('tasks-progress-bar');
+  const label = document.getElementById('tasks-progress-label');
+  if (bar) bar.style.width = pct + '%';
+  if (label) label.textContent = `${done} / ${total} completed`;
+
+  // Dashboard too
+  const dbar = document.getElementById('dash-progress');
+  const dlabel = document.getElementById('dash-done-count');
+  const dpct = document.getElementById('dash-pct');
+  if (dbar) dbar.style.width = pct + '%';
+  if (dlabel) dlabel.textContent = `${done} / ${total} completed`;
+  if (dpct) dpct.textContent = pct + '%';
+}
+
+function renderDashTasks() {
+  const list = document.getElementById('dash-task-list');
+  if (!list) return;
+  const upcoming = tasks.filter(t => !t.done).slice(0, 4);
+  if (!upcoming.length && !tasks.length) {
+    list.innerHTML = '<div style="color:var(--muted);font-size:0.82rem;padding:0.5rem 0;">No tasks yet — add some in the Tasks tab!</div>';
+  } else if (!upcoming.length) {
+    list.innerHTML = '<div style="color:var(--success);font-size:0.85rem;padding:0.5rem 0;">🎉 All tasks complete!</div>';
+  } else {
+    const order = { high: 0, med: 1, low: 2 };
+    upcoming.sort((a, b) => order[a.priority] - order[b.priority]);
+    list.innerHTML = upcoming.map(t => `
+      <div class="task-item">
+        <div class="task-checkbox" onclick="toggleTask(${t.id})"></div>
+        <div class="task-info">
+          <div class="task-text">${escHtml(t.text)}</div>
+          ${t.time ? `<div class="task-meta">⏰ ${t.time}</div>` : ''}
+        </div>
+        <span class="task-priority priority-${t.priority}">${t.priority}</span>
+      </div>
+    `).join('');
+  }
+  updateTaskProgress();
+}
+
+// ——— RECOMMENDATIONS ———
+function generateRec() {
+  const pending = tasks.filter(t => !t.done);
+  const high = pending.filter(t => t.priority === 'high');
+  const med = pending.filter(t => t.priority === 'med');
+  const done = tasks.filter(t => t.done).length;
+  const total = tasks.length;
+  const pct = total ? Math.round(done / total * 100) : 0;
+  const hour = new Date().getHours();
+
+  let rec = '';
+  const timeOfDay = hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
+
+  if (!total) {
+    rec = `Good ${timeOfDay}! You haven't added any tasks yet. Head to the Tasks tab to set up your daily work quota, and I'll help you prioritize and plan your day.`;
+  } else if (pct === 100) {
+    rec = `Excellent work — you've completed all ${total} tasks today! This is a great time to review tomorrow's plan, do some learning, or simply recharge. You've earned it.`;
+  } else if (hour < 10) {
+    rec = `It's early — a great time to tackle your ${high.length} high-priority task${high.length !== 1 ? 's' : ''} while your focus is sharp. Start with "${high[0]?.text || pending[0]?.text}" to build momentum. Aim to clear your high-priority work by midday.`;
+  } else if (hour >= 14 && hour < 16) {
+    rec = `You're in the post-lunch window — energy can dip here. ${high.length > 0 ? `You still have ${high.length} high-priority task${high.length !== 1 ? 's' : ''} pending.` : ''} Consider tackling shorter, medium-priority items like "${med[0]?.text || pending[0]?.text}" to keep momentum. Save deep work for when your second wind hits around 4–5 PM.`;
+  } else if (pct >= 70) {
+    rec = `Great progress — ${pct}% done! You have ${pending.length} task${pending.length !== 1 ? 's' : ''} remaining. Focus on wrapping up "${pending[0]?.text}" and you're almost there. Consider grouping similar tasks to finish efficiently.`;
+  } else if (high.length >= 3) {
+    rec = `You have ${high.length} high-priority tasks pending. This is a heavy day — break it into focused 25-minute blocks (Pomodoro style). Start now with "${high[0].text}" and resist context-switching until it's done.`;
+  } else {
+    rec = `You're ${pct}% through today's work with ${pending.length} tasks remaining. Your next priority is "${pending[0]?.text}". Stay focused — at your current pace, you can realistically finish by ${estimateFinish(pending.length)}. Take a short break before diving in.`;
+  }
+
+  document.getElementById('rec-text').textContent = rec;
+}
+
+function estimateFinish(count) {
+  const now = new Date();
+  now.setMinutes(now.getMinutes() + count * 35);
+  return now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+}
+
+// ——— WALK SUGGESTION ———
+async function fetchWalk() {
+  const city = document.getElementById('city-input').value.trim();
+  const result = document.getElementById('walk-result');
+
+  if (!city) {
+    result.innerHTML = `<div class="walk-card"><div class="walk-reason" style="color:var(--danger)">Please enter a city name.</div></div>`;
+    return;
+  }
+
+  result.innerHTML = `<div class="walk-card"><div class="walk-reason">Fetching weather for <strong>${escHtml(city)}</strong>…</div></div>`;
+
+  try {
+    // Step 1: Geocode city name
+    const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=en&format=json`);
+    if (!geoRes.ok) throw new Error(`Geocoding failed (HTTP ${geoRes.status})`);
+    const geo = await geoRes.json();
+    if (!geo.results || geo.results.length === 0) throw new Error(`City "${city}" not found. Try a different spelling.`);
+
+    const { latitude, longitude, name, country } = geo.results[0];
+
+    // Step 2: Fetch hourly weather forecast
+    const wxUrl = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&hourly=temperature_2m,precipitation_probability,weathercode,windspeed_10m&temperature_unit=fahrenheit&wind_speed_unit=mph&forecast_days=1&timezone=auto`;
+    const wxRes = await fetch(wxUrl);
+    if (!wxRes.ok) throw new Error(`Weather fetch failed (HTTP ${wxRes.status})`);
+    const wx = await wxRes.json();
+
+    if (!wx.hourly || !wx.hourly.time) throw new Error('Unexpected weather data format.');
+
+    // Parse hours — extract hour directly from ISO string "YYYY-MM-DDTHH:00" to avoid timezone issues
+    const hours = wx.hourly.time.map((timeStr, i) => {
+      const hourNum = parseInt(timeStr.slice(11, 13), 10); // "2025-03-01T14:00" → 14
+      return {
+        hour: hourNum,
+        timeStr,
+        temp: wx.hourly.temperature_2m[i],
+        precip: wx.hourly.precipitation_probability[i] ?? 0,
+        wind: wx.hourly.windspeed_10m[i] ?? 0,
+        code: wx.hourly.weathercode[i] ?? 0
+      };
+    });
+
+    const nowHour = new Date().getHours();
+
+    // Score each daylight hour
+    const scored = hours
+      .filter(h => h.hour >= 6 && h.hour <= 21)
+      .map(h => {
+        let score = 100;
+        score -= (h.precip ?? 0) * 0.8;              // penalize rain probability
+        if (h.temp < 32 || h.temp > 92) score -= 30; // extreme temps
+        if (h.wind > 20) score -= 20;                 // high wind
+        if (h.hour < nowHour) score -= 60;            // already past
+        if (h.hour >= 7 && h.hour <= 9) score += 10;  // morning bonus
+        if (h.hour >= 17 && h.hour <= 19) score += 8; // evening bonus
+        return { ...h, score };
+      });
+
+    if (!scored.length) throw new Error('No daytime hours found in forecast.');
+
+    scored.sort((a, b) => b.score - a.score);
+
+    // Avoid task time slots
+    const taskTimes = tasks.filter(t => !t.done && t.time).map(t => parseInt(t.time.split(':')[0], 10));
+    let chosen = scored[0];
+    for (const opt of scored) {
+      if (!taskTimes.some(th => Math.abs(th - opt.hour) < 1)) {
+        chosen = opt;
+        break;
+      }
+    }
+
+    const wIcon = wxIcon(chosen.code);
+    const label = `${chosen.hour % 12 || 12}:00 ${chosen.hour < 12 ? 'AM' : 'PM'}`;
+    const condition = wxCondition(chosen.code);
+
+    // Show 3 alternative times (future only, excluding chosen)
+    const alts = scored.filter(h => h !== chosen && h.hour >= nowHour).slice(0, 3);
+
+    result.innerHTML = `
+      <div class="walk-card">
+        <div class="rec-label">${escHtml(name)}, ${escHtml(country)}</div>
+        <div class="walk-time">${label}</div>
+        <div class="walk-reason">
+          ${wIcon} ${condition} · ${Math.round(chosen.temp)}°F · ${chosen.precip}% rain · ${Math.round(chosen.wind)} mph wind
+        </div>
+        ${alts.length ? `<div class="weather-row">
+          ${alts.map(h => `<span class="weather-tag">${h.hour % 12 || 12}${h.hour < 12 ? 'am' : 'pm'} — ${Math.round(h.temp)}°F ${wxIcon(h.code)}</span>`).join('')}
+        </div>` : ''}
+      </div>
+    `;
+
+  } catch (e) {
+    result.innerHTML = `<div class="walk-card"><div class="walk-reason" style="color:var(--danger)">⚠️ ${escHtml(e.message || 'Could not fetch weather. Please try again.')}</div></div>`;
+  }
+}
+
+function wxCondition(code) {
+  if (code === 0) return 'Clear sky';
+  if (code <= 2) return 'Partly cloudy';
+  if (code === 3) return 'Overcast';
+  if (code <= 49) return 'Foggy';
+  if (code <= 59) return 'Drizzle';
+  if (code <= 69) return 'Rainy';
+  if (code <= 79) return 'Snowy';
+  if (code <= 84) return 'Rain showers';
+  if (code <= 99) return 'Thunderstorm';
+  return 'Cloudy';
+}
+
+function wxIcon(code) {
+  if (code === 0) return '☀️';
+  if (code <= 2) return '⛅';
+  if (code <= 49) return '🌫️';
+  if (code <= 69) return '🌧️';
+  if (code <= 79) return '🌨️';
+  if (code <= 99) return '⛈️';
+  return '🌤️';
+}
+
+// ——— JOBS ———
+function addJob() {
+  const company = document.getElementById('new-job-company').value.trim();
+  const role = document.getElementById('new-job-role').value.trim();
+  if (!company || !role) return;
+
+  jobs.push({
+    id: Date.now(),
+    company,
+    role,
+    date: document.getElementById('new-job-date').value,
+    status: document.getElementById('new-job-status').value,
+    link: document.getElementById('new-job-link').value.trim(),
+    notes: document.getElementById('new-job-notes').value.trim()
+  });
+
+  document.getElementById('new-job-company').value = '';
+  document.getElementById('new-job-role').value = '';
+  document.getElementById('new-job-link').value = '';
+  document.getElementById('new-job-notes').value = '';
+  document.getElementById('new-job-date').value = new Date().toISOString().slice(0,10);
+
+  saveJobs();
+  renderAll();
+}
+
+function updateJobStatus(id, status) {
+  const j = jobs.find(j => j.id === id);
+  if (j) { j.status = status; saveJobs(); renderAll(); }
+}
+
+function deleteJob(id) {
+  jobs = jobs.filter(j => j.id !== id);
+  saveJobs();
+  renderAll();
+}
+
+function renderJobs() {
+  const list = document.getElementById('jobs-list');
+  if (!list) return;
+
+  const statusOrder = { interview: 0, offer: 1, applied: 2, ghosted: 3, rejected: 4 };
+  const sorted = [...jobs].sort((a, b) => (statusOrder[a.status] ?? 5) - (statusOrder[b.status] ?? 5));
+
+  if (!sorted.length) {
+    list.innerHTML = '<div style="color:var(--muted);font-size:0.85rem;padding:1rem 0">No applications yet. Track your first one below!</div>';
+  } else {
+    list.innerHTML = sorted.map(j => `
+      <div class="job-item">
+        <div>
+          <div class="job-company">${escHtml(j.company)}${j.link ? ` <a href="${escHtml(j.link)}" target="_blank" style="color:var(--accent2);font-size:0.75rem;margin-left:0.4rem">↗</a>` : ''}</div>
+          <div class="job-role">${escHtml(j.role)}${j.notes ? ` · <em>${escHtml(j.notes.slice(0,60))}${j.notes.length > 60 ? '…' : ''}</em>` : ''}</div>
+        </div>
+        <div>
+          <div class="job-date">${j.date ? formatDate(j.date) : '—'}</div>
+        </div>
+        <div class="job-actions">
+          <select onchange="updateJobStatus(${j.id}, this.value)" style="font-size:0.72rem;padding:0.25rem 0.4rem;width:auto">
+            <option value="applied" ${j.status==='applied'?'selected':''}>Applied</option>
+            <option value="interview" ${j.status==='interview'?'selected':''}>Interview</option>
+            <option value="offer" ${j.status==='offer'?'selected':''}>Offer</option>
+            <option value="rejected" ${j.status==='rejected'?'selected':''}>Rejected</option>
+            <option value="ghosted" ${j.status==='ghosted'?'selected':''}>Ghosted</option>
+          </select>
+          <button class="btn-ghost" onclick="deleteJob(${j.id})">✕</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  renderJobStats();
+}
+
+function renderJobStats() {
+  const counts = { applied: 0, interview: 0, offer: 0, rejected: 0, ghosted: 0 };
+  jobs.forEach(j => { if (counts[j.status] !== undefined) counts[j.status]++; });
+
+  const html = `
+    <div class="stat"><div class="stat-num">${jobs.length}</div><div class="stat-label">Total</div></div>
+    <div class="stat"><div class="stat-num" style="color:var(--accent2)">${counts.interview}</div><div class="stat-label">Interviews</div></div>
+    <div class="stat"><div class="stat-num" style="color:var(--success)">${counts.offer}</div><div class="stat-label">Offers</div></div>
+    <div class="stat"><div class="stat-num" style="color:var(--danger)">${counts.rejected}</div><div class="stat-label">Rejected</div></div>
+    <div class="stat"><div class="stat-num" style="color:var(--muted)">${counts.ghosted}</div><div class="stat-label">Ghosted</div></div>
+  `;
+
+  const row1 = document.getElementById('job-stats-row');
+  const row2 = document.getElementById('dash-job-stats');
+  if (row1) row1.innerHTML = html;
+  if (row2) row2.innerHTML = html;
+}
+
+// ——— Helpers ———
+function escHtml(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function formatDate(d) {
+  const [y, m, day] = d.split('-');
+  return `${m}/${day}/${y.slice(2)}`;
+}
+
+function renderAll() {
+  renderDashTasks();
+  renderTasks();
+  renderJobs();
+}
+
+init();
+</script>
+</body>
+</html>
